@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Naira Price Converter</title>
+    <link rel="stylesheet" href="../dist/popup.css" />
+  </head>
+  <body>
+    <header>
+      <img src="../dist/icons/icon-32.png" alt="" width="20" height="20" />
+      <h1>Naira Price Converter</h1>
+    </header>
+
+    <main class="panel">
+      <div class="seg" role="radiogroup" aria-label="Exchange rate">
+        <button type="button" role="radio" data-mode="official" aria-checked="true">Official</button>
+        <button type="button" role="radio" data-mode="parallel" aria-checked="false">Parallel</button>
+      </div>
+
+      <div class="hero" aria-live="polite">
+        <span class="hero-label" id="hero-label">$1 =</span>
+        <span class="hero-value" id="hero-rate">—</span>
+        <span class="tag" id="hero-tag" hidden>estimate</span>
+      </div>
+
+      <div class="chips" role="radiogroup" aria-label="Currency" id="currencies"></div>
+
+      <div class="meta">
+        <span id="updated">Loading rates…</span>
+        <button type="button" class="link" id="refresh">Refresh</button>
+      </div>
+      <p class="detail" id="rate-detail"></p>
+      <p class="error" id="error" hidden></p>
+
+      <section class="parallel" id="parallel-card">
+        <h2>How to estimate the parallel rate</h2>
+        <p class="detail">There's no official source for the street rate, so you choose.</p>
+        <label class="option">
+          <input type="radio" name="psource" value="premium" />
+          <span>Official rate +</span>
+          <input type="number" id="premium" min="0" max="200" step="0.5" inputmode="decimal" />
+          <span>%</span>
+        </label>
+        <label class="option">
+          <input type="radio" name="psource" value="manual" />
+          <span>My own rate: ₦</span>
+          <input type="number" id="manual" min="1" step="1" inputmode="decimal" placeholder="1450" />
+          <span>per $1</span>
+        </label>
+        <p class="detail">Other currencies follow the same ratio.</p>
+      </section>
+    </main>
+
+    <section class="panel site" id="site-card">
+      <label class="switch-row">
+        <span class="site-text">
+          <span class="site-label">Convert prices on</span>
+          <strong id="site-host">—</strong>
+          <span class="detail" id="site-status"></span>
+        </span>
+        <input type="checkbox" id="site-toggle" role="switch" />
+      </label>
+    </section>
+
+    <footer>
+      Prices never leave your browser. Rates by
+      <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">ExchangeRate-API</a>.
+    </footer>
+
+    <script src="chrome-stub.js"></script><script src="../dist/popup.js"></script>
+  </body>
+</html>
