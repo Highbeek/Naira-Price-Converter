@@ -1,0 +1,78 @@
+/* Styles for the inline badge and the shared tooltip. Custom element names and
+   `all: initial` keep the page's CSS from restyling them, and vice versa. */
+naira-price[data-npc] {
+  all: initial;
+  /* inline-block: stops an ancestor's strikethrough/underline reaching the badge */
+  display: inline-block;
+  margin: 0 0 0 0.3em;
+  padding: 0.05em 0.35em;
+  border-radius: 0.35em;
+  background: #e6f4ec;
+  color: #05612f;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: min(0.78em, 13px);
+  font-weight: 600;
+  font-style: normal;
+  line-height: 1.3;
+  letter-spacing: 0;
+  text-decoration: none;
+  text-transform: none;
+  white-space: nowrap;
+  vertical-align: baseline;
+  cursor: help;
+  user-select: none;
+}
+
+naira-price[data-npc]:hover {
+  background: #cfeadb;
+}
+
+/* On dark pages: a translucent green tint instead of a bright pill. */
+naira-price[data-npc='dark'] {
+  background: rgba(46, 204, 113, 0.16);
+  color: #8fe0b4;
+}
+
+naira-price[data-npc='dark']:hover {
+  background: rgba(46, 204, 113, 0.28);
+}
+
+naira-price-tip {
+  all: initial;
+  position: fixed;
+  z-index: 2147483647;
+  display: block;
+  box-sizing: border-box;
+  max-width: 300px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #102a1c;
+  color: #f2f7f4;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 12px;
+  line-height: 1.45;
+  pointer-events: none;
+}
+
+naira-price-tip > div {
+  all: initial;
+  display: block;
+  font: inherit;
+  color: inherit;
+}
+
+naira-price-tip .npc-main {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+naira-price-tip .npc-row {
+  color: #cfe3d7;
+}
+
+naira-price-tip .npc-note {
+  margin-top: 4px;
+  color: #8fb3a0;
+  font-size: 11px;
+}
