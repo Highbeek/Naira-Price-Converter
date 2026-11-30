@@ -1,0 +1,26 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "arial",
+        "files": [
+          "demo/index.html"
+        ],
+        "createdAt": "2026-11-30T21:39:23.572Z",
+        "reason": "Claude: demo/index.html is a fake shop page for testing badges and store screenshots; plain Arial is intentional"
+      },
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "demo/index.html"
+        ],
+        "createdAt": "2026-11-30T21:39:23.590Z",
+        "reason": "Claude: demo/index.html is a fake shop page for testing badges; its type sizes copy real shop markup on purpose"
+      }
+    ]
+  }
+}
