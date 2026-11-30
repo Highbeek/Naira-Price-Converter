@@ -3,11 +3,13 @@
 (() => {
   const now = Date.now();
   const official = { USD: 1366.83, GBP: 1790.74, EUR: 1497.97, CAD: 956.4, AUD: 906.83, CNY: 191.6 };
+  // Naira per unit for the popup's currency search (sample values).
+  const all = { ...official, GHS: 91.2, INR: 16.1, AED: 372.2, JPY: 9.05, KES: 10.6, ZAR: 75.4, XOF: 2.28, XAF: 2.28, SAR: 364.5, CHF: 1546.2, BRL: 241.8, EGP: 27.9 };
   const parallel = Object.fromEntries(Object.entries(official).map(([k, v]) => [k, v * 1.02]));
   const data = {
     'npc:settings': { mode: 'official', parallelSource: 'premium', parallelPremiumPct: 2, parallelManualUsd: null, disabledSites: [] },
     'npc:rates': {
-      official: { ngnPer: official, fetchedAt: now - 12 * 60e3, providerUpdatedAt: now - 3 * 3600e3, source: 'open.er-api.com' },
+      official: { ngnPer: official, all, fetchedAt: now - 12 * 60e3, providerUpdatedAt: now - 3 * 3600e3, source: 'open.er-api.com' },
       parallel: { ngnPer: parallel, label: 'Parallel (estimate)', detail: 'Estimate: official rate + 2%', isEstimate: true },
       lastAttemptAt: now - 12 * 60e3,
       lastError: null,

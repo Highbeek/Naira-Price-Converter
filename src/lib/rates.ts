@@ -1,4 +1,4 @@
-import { CURRENCIES, type Currency } from './currencies';
+import { CURRENCIES, type Currency, isCurrency } from './currencies';
 import type { NgnRates } from './converter';
 
 /* ------------------------------------------------------------------ */
@@ -17,8 +17,8 @@ export interface Settings {
   parallelManualUsd: number | null;
   /** Hostnames where conversion is switched off. */
   disabledSites: string[];
-  /** Currency shown as the headline rate in the popup. */
-  popupCurrency: Currency;
+  /** Currency shown as the headline rate in the popup: any ISO code, e.g. "GHS". */
+  popupCurrency: string;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -34,7 +34,10 @@ export const DEFAULT_SETTINGS: Settings = {
 };
 
 export interface OfficialQuote {
+  /** The currencies converted on pages. */
   ngnPer: NgnRates;
+  /** Naira per unit of every currency the provider listed, for popup lookups. */
+  all?: Record<string, number>;
   /** When we fetched it (ms since epoch). */
   fetchedAt: number;
   /** When the provider says the data was last updated (ms), if known. */
@@ -75,8 +78,8 @@ export function withDefaults(partial: Partial<Settings> | undefined): Settings {
 
 export function isStale(state: RateState | null | undefined, now = Date.now()): boolean {
   if (!state?.official) return true;
-  // Rates saved by an older version may lack a currency added since.
-  if (CURRENCIES.some((c) => !(state.official!.ngnPer[c] > 0))) return true;
+  // Rates saved by an older version may lack a currency or the full list added since.
+  if (CURRENCIES.some((c) => !(state.official!.ngnPer[c] > 0)) || !state.official.all) return true;
   return now - state.official.fetchedAt > RATE_TTL_MS;
 }
 
@@ -90,6 +93,20 @@ export function activeTable(state: RateState | null | undefined, settings: Setti
   if (!state?.official) return null;
   if (settings.mode === 'parallel' && state.parallel) return state.parallel;
   return officialTable(state.official);
+}
+
+/**
+ * Naira per 1 unit of any currency in the current mode. Currencies outside
+ * the page list move with the active table's USD rate, the same way the
+ * parallel estimates scale GBP and EUR.
+ */
+export function rateFor(code: string, state: RateState | null | undefined, settings: Settings): number | null {
+  const table = activeTable(state, settings);
+  if (!table || !state?.official) return null;
+  if (isCurrency(code)) return table.ngnPer[code];
+  const base = state.official.all?.[code];
+  if (!base) return null;
+  return base * (table.ngnPer.USD / state.official.ngnPer.USD);
 }
 
 export function officialTable(q: OfficialQuote): RateTable {
@@ -108,7 +125,7 @@ export function officialTable(q: OfficialQuote): RateTable {
 export interface OfficialRateProvider {
   id: string;
   url: string;
-  parse(json: unknown): { ngnPer: NgnRates; updatedAt: number | null };
+  parse(json: unknown): { ngnPer: NgnRates; all: Record<string, number>; updatedAt: number | null };
 }
 
 /** Build NGN-per-unit rates from a table of "units of X per 1 USD". */
@@ -121,6 +138,19 @@ export function crossFromUsd(perUsd: Record<string, number | undefined>): NgnRat
     if (!v || !Number.isFinite(v)) throw new Error(`No ${c} rate in response`);
     out[c] = ngn / v;
   }
+  return out;
+}
+
+/** NGN per unit of every ISO-style code in a "units of X per 1 USD" table. */
+export function allFromUsd(perUsd: Record<string, number | undefined>): Record<string, number> {
+  const ngn = perUsd.NGN;
+  const out: Record<string, number> = {};
+  if (!ngn || !Number.isFinite(ngn)) return out;
+  for (const [code, v] of Object.entries(perUsd)) {
+    if (code === 'NGN' || !/^[A-Z]{3}$/.test(code) || !v || !Number.isFinite(v)) continue;
+    out[code] = ngn / v;
+  }
+  out.USD = ngn;
   return out;
 }
 
@@ -144,6 +174,7 @@ export const OFFICIAL_PROVIDERS: OfficialRateProvider[] = [
       if (j.result !== 'success' || !j.rates) throw new Error('open.er-api.com: bad response');
       return {
         ngnPer: crossFromUsd(j.rates),
+        all: allFromUsd(j.rates),
         updatedAt: j.time_last_update_unix ? j.time_last_update_unix * 1000 : null,
       };
     },
@@ -159,6 +190,7 @@ export const OFFICIAL_PROVIDERS: OfficialRateProvider[] = [
       for (const [k, v] of Object.entries(j.usd)) upper[k.toUpperCase()] = v;
       return {
         ngnPer: crossFromUsd(upper),
+        all: allFromUsd(upper),
         updatedAt: j.date ? Date.parse(`${j.date}T00:00:00Z`) : null,
       };
     },
@@ -175,8 +207,8 @@ export async function fetchOfficial(
     try {
       const res = await fetchImpl(p.url, { cache: 'no-store', credentials: 'omit' });
       if (!res.ok) throw new Error(`${p.id}: HTTP ${res.status}`);
-      const { ngnPer, updatedAt } = p.parse(await res.json());
-      return { ngnPer: assertSane(ngnPer), fetchedAt: now, providerUpdatedAt: updatedAt, source: p.id };
+      const { ngnPer, all, updatedAt } = p.parse(await res.json());
+      return { ngnPer: assertSane(ngnPer), all, fetchedAt: now, providerUpdatedAt: updatedAt, source: p.id };
     } catch (e) {
       errors.push(e instanceof Error ? e.message : String(e));
     }

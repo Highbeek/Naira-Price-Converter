@@ -6,10 +6,12 @@ import {
   RATE_TTL_MS,
   type RateState,
   activeTable,
+  allFromUsd,
   assertSane,
   crossFromUsd,
   fetchOfficial,
   isStale,
+  rateFor,
   resolveParallel,
   shouldFetch,
 } from '../src/lib/rates';
@@ -113,7 +115,7 @@ describe('parallel adapters', () => {
 describe('cache & mode selection', () => {
   const now = 10_000_000;
   const state: RateState = {
-    official: { ngnPer: official, fetchedAt: now - 1000, providerUpdatedAt: null, source: 'x' },
+    official: { ngnPer: official, all: allFromUsd({ ...perUsd, GHS: 15 }), fetchedAt: now - 1000, providerUpdatedAt: null, source: 'x' },
     parallel: { ngnPer: { ...official, USD: 1600 }, label: 'Parallel (estimate)', detail: '', isEstimate: true },
     lastAttemptAt: now - 1000,
     lastError: null,
@@ -136,5 +138,44 @@ describe('cache & mode selection', () => {
     expect(activeTable(state, DEFAULT_SETTINGS)?.ngnPer.USD).toBe(1500);
     expect(activeTable(state, { ...DEFAULT_SETTINGS, mode: 'parallel' })?.ngnPer.USD).toBe(1600);
     expect(activeTable({ ...state, official: null }, DEFAULT_SETTINGS)).toBeNull();
+  });
+});
+
+describe('all-currency rates', () => {
+  it('keeps every ISO code from the provider, in naira', () => {
+    const all = allFromUsd({ USD: 1, NGN: 1500, GHS: 15, btc: 0.00001, BAD: 0 });
+    expect(all).toEqual({ USD: 1500, GHS: 100 });
+  });
+
+  it('fetchOfficial returns the full list alongside the page currencies', async () => {
+    const res = { ok: true, status: 200, json: async () => ({ result: 'success', rates: { ...perUsd, GHS: 15 } }) };
+    const q = await fetchOfficial(vi.fn(async () => res as unknown as Response), OFFICIAL_PROVIDERS.slice(0, 1), 1);
+    expect(q.all?.GHS).toBeCloseTo(100, 6);
+  });
+
+  it('treats rates saved without the full list as stale', () => {
+    const now = 10_000_000;
+    const old: RateState = {
+      official: { ngnPer: official, fetchedAt: now - 1000, providerUpdatedAt: null, source: 'x' },
+      parallel: null,
+      lastAttemptAt: now - 1000,
+      lastError: null,
+    };
+    expect(isStale(old, now)).toBe(true);
+  });
+
+  it('rateFor follows the active mode for any currency', () => {
+    const state: RateState = {
+      official: { ngnPer: official, all: allFromUsd({ ...perUsd, GHS: 15 }), fetchedAt: 1, providerUpdatedAt: null, source: 'x' },
+      parallel: { ngnPer: { ...official, USD: 1650 }, label: 'Parallel', detail: '', isEstimate: true },
+      lastAttemptAt: 1,
+      lastError: null,
+    };
+    expect(rateFor('GHS', state, DEFAULT_SETTINGS)).toBeCloseTo(100, 6);
+    expect(rateFor('GBP', state, DEFAULT_SETTINGS)).toBeCloseTo(2000, 6);
+    // Parallel is 10% above official on USD, so GHS moves by the same 10%.
+    expect(rateFor('GHS', state, { ...DEFAULT_SETTINGS, mode: 'parallel' })).toBeCloseTo(110, 6);
+    expect(rateFor('XYZ', state, DEFAULT_SETTINGS)).toBeNull();
+    expect(rateFor('USD', null, DEFAULT_SETTINGS)).toBeNull();
   });
 });

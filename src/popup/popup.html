@@ -18,13 +18,34 @@
         <button type="button" role="radio" data-mode="parallel" aria-checked="false">Parallel</button>
       </div>
 
+      <label class="amount">
+        <span class="amount-symbol" id="amount-symbol">$</span>
+        <input id="amount" type="text" inputmode="decimal" autocomplete="off" value="1" aria-label="Amount to convert" />
+        <span class="amount-code" id="amount-code">USD</span>
+      </label>
+
       <div class="hero" aria-live="polite">
-        <span class="hero-label" id="hero-label">$1 =</span>
         <span class="hero-value" id="hero-rate">—</span>
         <span class="tag" id="hero-tag" hidden>estimate</span>
       </div>
+      <p class="detail" id="hero-sub"></p>
 
       <div class="chips" role="radiogroup" aria-label="Currency" id="currencies"></div>
+
+      <div class="search">
+        <input
+          id="search"
+          type="search"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="Search any currency or country"
+          aria-label="Search currencies"
+          aria-controls="results"
+          aria-expanded="false"
+          role="combobox"
+        />
+        <ul class="results" id="results" role="listbox" hidden></ul>
+      </div>
 
       <div class="meta">
         <span id="updated">Loading rates…</span>

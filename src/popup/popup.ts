@@ -1,5 +1,5 @@
-import { CURRENCIES, CURRENCY_SYMBOL } from '../lib/currencies';
-import { formatNaira } from '../lib/converter';
+import { CURRENCIES } from '../lib/currencies';
+import { formatNaira, formatRate } from '../lib/converter';
 import { type Message, type PageStatus, siteKey } from '../lib/messages';
 import {
   type RateMode,
@@ -8,9 +8,11 @@ import {
   STORAGE_KEYS,
   activeTable,
   isStale,
+  rateFor,
   withDefaults,
 } from '../lib/rates';
 import { timeAgo } from '../lib/time';
+import { type CurrencyEntry, describe, parseAmountInput, searchCurrencies } from './currency-search';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -60,13 +62,9 @@ function render(): void {
 
   // Rates
   const table = activeTable(state, settings);
-  const cur = settings.popupCurrency;
-  $('hero-label').textContent = `${CURRENCY_SYMBOL[cur]}1 =`;
-  $('hero-rate').textContent = table ? formatNaira(table.ngnPer[cur]) : '—';
+  renderChips();
+  renderAmount();
   $('hero-tag').hidden = !table?.isEstimate;
-  for (const b of document.querySelectorAll<HTMLButtonElement>('#currencies button')) {
-    b.setAttribute('aria-checked', String(b.dataset.currency === cur));
-  }
   $('rate-detail').textContent = table?.detail ?? '';
 
   const official = state?.official;
@@ -104,13 +102,18 @@ async function refresh(force: boolean): Promise<void> {
   }
 }
 
-function buildCurrencyChips(): void {
+/** The six page currencies, plus the selected one if it came from search. */
+function renderChips(): void {
+  const cur = settings.popupCurrency;
+  const codes: string[] = [...CURRENCIES];
+  if (!codes.includes(cur)) codes.push(cur);
   $('currencies').replaceChildren(
-    ...CURRENCIES.map((c) => {
+    ...codes.map((c) => {
       const b = document.createElement('button');
       b.type = 'button';
       b.setAttribute('role', 'radio');
-      b.dataset.currency = c;
+      b.setAttribute('aria-checked', String(c === cur));
+      b.title = describe(c).name;
       b.textContent = c;
       b.addEventListener('click', () => void save({ popupCurrency: c }));
       return b;
@@ -118,8 +121,118 @@ function buildCurrencyChips(): void {
   );
 }
 
+/** Headline: the typed amount of the selected currency, in naira. */
+function renderAmount(): void {
+  const cur = describe(settings.popupCurrency);
+  $('amount-symbol').textContent = cur.symbol === cur.code ? '' : cur.symbol;
+  $('amount-code').textContent = cur.code;
+  const rate = rateFor(cur.code, state, settings);
+  const amount = parseAmountInput($<HTMLInputElement>('amount').value);
+  $('hero-rate').textContent = rate && amount !== null ? formatNaira(amount * rate) : '—';
+  $('hero-sub').textContent = rate
+    ? `${cur.name} · 1 ${cur.code} = ${formatRate(rate)}`
+    : state?.official
+      ? `No rate for ${cur.code} yet. Try Refresh.`
+      : '';
+}
+
+/* ------------------------------- search ------------------------------- */
+
+let results: CurrencyEntry[] = [];
+let activeIndex = 0;
+
+function availableCodes(): string[] {
+  const all = state?.official?.all;
+  return all ? Object.keys(all) : [...CURRENCIES];
+}
+
+function renderResults(): void {
+  const input = $<HTMLInputElement>('search');
+  const list = $('results');
+  const open = results.length > 0 || input.value.trim() !== '';
+  list.hidden = !open;
+  input.setAttribute('aria-expanded', String(open));
+  if (!results.length) {
+    const li = document.createElement('li');
+    li.className = 'empty';
+    li.textContent = 'No matching currency';
+    list.replaceChildren(li);
+    input.removeAttribute('aria-activedescendant');
+    return;
+  }
+  list.replaceChildren(
+    ...results.map((r, i) => {
+      const li = document.createElement('li');
+      li.id = `result-${i}`;
+      li.setAttribute('role', 'option');
+      li.setAttribute('aria-selected', String(i === activeIndex));
+      const code = document.createElement('span');
+      code.className = 'r-code';
+      code.textContent = r.code;
+      const name = document.createElement('span');
+      name.className = 'r-name';
+      name.textContent = r.name;
+      const rate = rateFor(r.code, state, settings);
+      const val = document.createElement('span');
+      val.className = 'r-rate';
+      val.textContent = rate ? formatNaira(rate) : '';
+      li.append(code, name, val);
+      li.addEventListener('mousedown', (e) => e.preventDefault()); // keep focus in the input
+      li.addEventListener('click', () => pick(r.code));
+      return li;
+    }),
+  );
+  input.setAttribute('aria-activedescendant', `result-${activeIndex}`);
+}
+
+function pick(code: string): void {
+  const input = $<HTMLInputElement>('search');
+  input.value = '';
+  results = [];
+  $('results').hidden = true;
+  input.setAttribute('aria-expanded', 'false');
+  void save({ popupCurrency: code });
+  $<HTMLInputElement>('amount').focus();
+}
+
+function bindSearch(): void {
+  const input = $<HTMLInputElement>('search');
+  input.addEventListener('input', () => {
+    results = searchCurrencies(input.value, availableCodes());
+    activeIndex = 0;
+    if (input.value.trim()) renderResults();
+    else {
+      $('results').hidden = true;
+      input.setAttribute('aria-expanded', 'false');
+    }
+  });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      if (!results.length) return;
+      e.preventDefault();
+      activeIndex = (activeIndex + (e.key === 'ArrowDown' ? 1 : -1) + results.length) % results.length;
+      renderResults();
+    } else if (e.key === 'Enter' && results[activeIndex]) {
+      e.preventDefault();
+      pick(results[activeIndex]!.code);
+    } else if (e.key === 'Escape' && input.value) {
+      e.preventDefault(); // clear the search instead of closing the popup
+      input.value = '';
+      input.dispatchEvent(new Event('input'));
+    }
+  });
+  input.addEventListener('blur', () => {
+    $('results').hidden = true;
+    input.setAttribute('aria-expanded', 'false');
+  });
+  input.addEventListener('focus', () => {
+    if (input.value.trim()) renderResults();
+  });
+}
+
 function bind(): void {
-  buildCurrencyChips();
+  bindSearch();
+  $<HTMLInputElement>('amount').addEventListener('input', renderAmount);
   $<HTMLInputElement>('site-toggle').addEventListener('change', (e) => {
     if (!host) return;
     const on = (e.target as HTMLInputElement).checked;
